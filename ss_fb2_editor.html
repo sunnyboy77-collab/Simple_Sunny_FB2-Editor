@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Sunny FB2 Markup Editor</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: system-ui, sans-serif;
+            background: #f4f4f4;
+        }
+
+        header {
+            background: #333;
+            color: #fff;
+            padding: 10px 15px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .toolbar {
+            background: #eee;
+            padding: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            border-bottom: 1px solid #ccc;
+        }
+
+        .toolbar button {
+            padding: 6px 10px;
+            font-size: 14px;
+            border-radius: 4px;
+            border: 1px solid #888;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .toolbar button:hover {
+            background: #ddd;
+        }
+
+        .editor-container {
+            padding: 10px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 70vh;
+            box-sizing: border-box;
+            font-family: "Consolas", "Courier New", monospace;
+            font-size: 14px;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #aaa;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <button onclick="insertFictionBookStart()">FictionBook Start</button>
+
+    <button onclick="wrapParagraph()">Absatz &lt;p&gt;</button>
+    <button onclick="wrapTag('cite')">Zitat &lt;cite&gt;</button>
+    <button onclick="wrapTag('section')">Kapitel &lt;section&gt;</button>
+
+    <button onclick="wrapPoem()">Gedicht &lt;poem&gt;</button>
+
+    <button onclick="wrapTag('epigraph')">Epigraph &lt;epigraph&gt;</button>
+    <button onclick="wrapTag('emphasis')">Kursiv &lt;emphasis&gt;</button>
+    <button onclick="wrapTag('code')">Code &lt;code&gt;</button>
+
+    <button onclick="insertImage()">Bild &lt;image&gt;</button>
+    <button onclick="insertBinary()">Binary &lt;binary&gt;</button>
+
+    <button onclick="downloadFB2()">FB2 herunterladen</button>
+</div>
+
+<div class="editor-container">
+    <textarea id="editor"
+              placeholder="Schreibe hier deinen Text in Plain-Text..."></textarea>
+</div>
+
+<script>
+    let imageCounter = 1;
+
+    function wrapTag(tag) {
+        const textarea = document.getElementById("editor");
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+
+        const text = textarea.value;
+        const selected = text.substring(start, end);
+
+        if (!selected) return;
+
+        const before = text.substring(0, start);
+        const after = text.substring(end);
+
+        const wrapped = `<${tag}>${selected}</${tag}>`;
+
+        textarea.value = before + wrapped + after;
+
+        textarea.focus();
+        textarea.selectionStart = start;
+        textarea.selectionEnd = start + wrapped.length;
+    }
+
+    function wrapParagraph() {
+        const textarea = document.getElementById("editor");
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+
+        const text = textarea.value;
+        const selected = text.substring(start, end);
+
+        if (!selected) return;
+
+        const cleaned = selected
+            .replace(/\r?\n+/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+        const before = text.substring(0, start);
+        const after = text.substring(end);
+
+        const wrapped = `<p>${cleaned}</p>`;
+
+        textarea.value = before + wrapped + after;
+
+        textarea.focus();
+        textarea.selectionStart = start;
+        textarea.selectionEnd = start + wrapped.length;
+    }
+
+    function wrapPoem() {
+        const textarea = document.getElementById("editor");
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+
+        const text = textarea.value;
+        const selected = text.substring(start, end);
+
+        if (!selected) return;
+
+        const lines = selected
+            .split(/\r?\n/)
+            .filter(line => line.trim() !== "")
+            .map(line => `        <v>${line}</v>`)
+            .join("\n");
+
+        const poem =
+`<poem>
+    <title>
+        <p>Gedicht-Titel</p>
+    </title>
+    <stanza>
+${lines}
+    </stanza>
+</poem>`;
+
+        const before = text.substring(0, start);
+        const after = text.substring(end);
+
+        textarea.value = before + poem + after;
+
+        textarea.focus();
+        textarea.selectionStart = start;
+        textarea.selectionEnd = start + poem.length;
+    }
+
+    function insertImage() {
+        const textarea = document.getElementById("editor");
+
+        const id = "bild" + imageCounter++;
+
+        const code = `<p><image l:href="#${id}"/></p>`;
+
+        const start = textarea.selectionStart;
+        const before = textarea.value.substring(0, start);
+        const after = textarea.value.substring(start);
+
+        textarea.value = before + code + after;
+    }
+
+    function insertBinary() {
+        const textarea = document.getElementById("editor");
+
+        const id = "bild" + (imageCounter - 1);
+
+        const code =
+`<binary id="${id}" content-type="image/jpeg">
+BASE64_HIER_EINFÜGEN
+</binary>
+`;
+
+        const start = textarea.selectionStart;
+        const before = textarea.value.substring(0, start);
+        const after = textarea.value.substring(start);
+
+        textarea.value = before + code + after;
+    }
+
+    function insertFictionBookStart() {
+        const textarea = document.getElementById("editor");
+        const content = textarea.value;
+
+        if (content.includes("<FictionBook")) {
+            alert("FictionBook-Struktur existiert bereits.");
+            return;
+        }
+
+        const fb2Header =
+`<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns:l="http://www.w3.org/1999/xlink">
+
+<description>
+    <title-info>
+        <genre>fiction</genre>
+        <author>
+            <first-name>Vorname</first-name>
+            <last-name>Nachname</last-name>
+        </author>
+        <book-title>Buchtitel</book-title>
+        <annotation>
+            <p>Beschreibung oder Klappentext…</p>
+        </annotation>
+        <coverpage>
+            <image l:href="#cover.jpg"/>
+        </coverpage>
+        <lang>de</lang>
+    </title-info>
+</description>
+
+<body>
+`;
+
+        const fb2End = `
+
+</body>
+</FictionBook>
+`;
+
+        textarea.value = fb2Header + content + fb2End;
+    }
+
+    function downloadFB2() {
+        const text = document.getElementById("editor").value;
+        const blob = new Blob([text], { type: "application/xml" });
+
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "buch.fb2";
+        a.click();
+    }
+</script>
+
+</body>
+</html>
